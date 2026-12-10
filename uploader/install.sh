@@ -38,7 +38,7 @@ cat > "$AGENT" <<PLIST
 	<key>ProgramArguments</key>
 	<array>
 		<string>$BIN</string>
-		<string>watch</string>
+		<string>agent</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>

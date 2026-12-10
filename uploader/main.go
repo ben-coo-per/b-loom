@@ -1,7 +1,7 @@
 // b-loom uploads screen recordings to R2 and hands back a share link.
 //
 //	b-loom [--expires 30d|never] <file>   upload one file and print its link
-//	b-loom watch                          upload every new "b-loom ….mp4" in Downloads, delete expired clips
+//	b-loom agent                          run in the background and delete expired clips
 //	b-loom ls                             list uploads
 //	b-loom rm <id>                        delete a clip from R2
 //	b-loom expire <id> <30d|never>        change when a clip expires, counted from now
@@ -31,7 +31,6 @@ var (
 	endpoint  = env("BLOOM_ENDPOINT", "") // https://<account>.r2.cloudflarestorage.com
 	bucket    = env("BLOOM_BUCKET", "")
 	shareBase = strings.TrimRight(env("BLOOM_SHARE_BASE", ""), "/") // https://<share page host>
-	watchDir  = env("BLOOM_WATCH_DIR", filepath.Join(home(), "Downloads"))
 	dataDir   = env("BLOOM_DATA_DIR", filepath.Join(home(), "Library", "Application Support", "b-loom"))
 )
 
@@ -41,8 +40,7 @@ const (
 	idAlphabet      = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 	idLength        = 10
 
-	// defaultLifetime applies to watched uploads and to one-off uploads
-	// without --expires.
+	// defaultLifetime applies to uploads without --expires.
 	defaultLifetime = 30 * 24 * time.Hour
 )
 
@@ -509,7 +507,7 @@ func sweep(c *s3Client) {
 func usage() {
 	fmt.Fprint(os.Stderr, `usage:
   b-loom [--expires 30d|never] <file>   upload a file and print its link (default: 30d)
-  b-loom watch                          upload every new "b-loom ….mp4" in Downloads, delete expired clips
+  b-loom agent                          run in the background and delete expired clips
   b-loom ls                             list uploads
   b-loom rm <id>                        delete a clip
   b-loom expire <id> <30d|never>        change when a clip expires, counted from now
@@ -529,15 +527,15 @@ func main() {
 				os.Exit(2)
 			}
 			args = append(args[:i:i], args[i+2:]...)
-			if len(args) != 1 || args[0] == "watch" || args[0] == "ls" {
+			if len(args) != 1 || args[0] == "agent" || args[0] == "ls" {
 				usage() // --expires only goes with an upload
 			}
 			break
 		}
 	}
 	switch {
-	case len(args) == 1 && args[0] == "watch":
-		err = cmdWatch()
+	case len(args) == 1 && args[0] == "agent":
+		err = cmdAgent()
 	case len(args) == 1 && args[0] == "ls":
 		err = cmdLs(false)
 	case len(args) == 2 && args[0] == "ls" && args[1] == "--json":

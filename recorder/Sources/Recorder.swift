@@ -3,8 +3,7 @@ import AppKit
 import ScreenCaptureKit
 
 /// Records one display with system audio, and the microphone alongside it,
-/// to "b-loom <date>.mp4" in Downloads. The app does not upload anything: the
-/// `b-loom` agent picks the finished file up by its name.
+/// to "b-loom <date>.mp4" in Downloads.
 @MainActor
 final class Recorder: NSObject, ObservableObject {
     static let folder = FileManager.default.homeDirectoryForCurrentUser
@@ -14,6 +13,11 @@ final class Recorder: NSObject, ObservableObject {
     @Published private(set) var isBusy = false  // starting or saving
     @Published private(set) var elapsed: TimeInterval = 0
     @Published var message: String?
+    /// The finished recording, set once it is in Downloads. While it is set
+    /// the strip asks what to do with it.
+    @Published private(set) var saved: URL?
+    /// "Uploading" or "Link copied" once a share link was asked for.
+    @Published var status: String?
 
     @Published var camera: Bool { didSet { UserDefaults.standard.set(camera, forKey: "camera") } }
     @Published var microphone: Bool { didSet { UserDefaults.standard.set(microphone, forKey: "microphone") } }
@@ -196,7 +200,8 @@ final class Recorder: NSObject, ObservableObject {
         let final = Self.folder.appendingPathComponent("b-loom \(name.string(from: startedAt ?? Date())).mp4")
         do {
             try fm.moveItem(at: result, to: final)
-            return message == nil
+            saved = final
+            return true
         } catch {
             message = "Could not save the recording: \(error.localizedDescription)"
             return false

@@ -10,7 +10,7 @@ database.
 | Folder | What it is |
 | --- | --- |
 | `recorder/` | `b-loom.app`, a macOS recorder (Swift, ScreenCaptureKit): screen, system audio, microphone, webcam bubble, and a library window to manage uploaded clips. |
-| `uploader/` | `b-loom`, a Go command with no dependencies. A launchd agent runs `b-loom watch`, which uploads each new recording, copies its link, and deletes clips when they expire. |
+| `uploader/` | `b-loom`, a Go command with no dependencies. It uploads a recording and prints its link; a launchd agent runs `b-loom agent`, which deletes clips when they expire. |
 | `site/` | The share page: one Vercel function that renders a player for `/<id>`. |
 
 Each clip is three objects in the bucket: `<id>/video.mp4`, `<id>/thumb.jpg`
@@ -42,7 +42,8 @@ another one (`-` for ad hoc).
 ## Use
 
 Open b-loom and press Record, or ⇧⌘R. Stopping saves
-`b-loom <date>.mp4` to `~/Downloads`; the agent uploads it and copies the link.
+`b-loom <date>.mp4` to `~/Downloads` and offers two choices: keep it as a
+local file, or upload it and get the share link on the clipboard.
 
 ```
 b-loom [--expires 30d|never] <file>   upload a file and print its link

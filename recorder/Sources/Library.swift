@@ -77,8 +77,8 @@ final class Library: ObservableObject {
         }
     }
 
-    /// Refreshes every few seconds while the window is open, so clips the
-    /// agent uploads appear on their own.
+    /// Refreshes every few seconds while the window is open, so new uploads
+    /// appear on their own.
     func startPolling() {
         polling?.cancel()
         polling = Task {
@@ -119,15 +119,21 @@ final class Library: ObservableObject {
         if let url = URL(string: clip.link) { NSWorkspace.shared.open(url) }
     }
 
+    /// Uploads a file and puts its link on the clipboard.
+    func share(_ file: URL) async throws -> String {
+        let link = try await Self.run([file.path]).trimmingCharacters(in: .whitespacesAndNewlines)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(link, forType: .string)
+        return link
+    }
+
     /// Uploads a file dropped on the window and copies its link.
     func upload(_ file: URL) {
         let name = file.lastPathComponent
         uploading.append(name)
         Task {
             do {
-                let link = try await Self.run([file.path]).trimmingCharacters(in: .whitespacesAndNewlines)
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(link, forType: .string)
+                _ = try await share(file)
                 error = nil
             } catch {
                 self.error = error.localizedDescription

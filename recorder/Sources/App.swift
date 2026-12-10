@@ -89,9 +89,22 @@ struct ControlStrip: View {
     let toggle: () -> Void
     let library: () -> Void
     let close: () -> Void
+    let share: () -> Void
 
     var body: some View {
         VStack(spacing: 8) {
+            if let status = recorder.status {
+                Text(status).font(.system(size: 13, weight: .medium))
+            } else if recorder.saved != nil {
+                // The recording is already in Downloads; this decides whether
+                // it is also uploaded.
+                HStack(spacing: 14) {
+                    Button("Save locally", action: close)
+                    Divider().frame(height: 18)
+                    Button("Get share link", action: share)
+                }
+                .font(.system(size: 13, weight: .medium))
+            } else {
             HStack(spacing: 14) {
                 Button(action: toggle) {
                     Image(systemName: recorder.isRecording ? "stop.fill" : "record.circle")
@@ -125,6 +138,7 @@ struct ControlStrip: View {
                 }
                 .disabled(recorder.isBusy)
                 .help("Quit")
+            }
             }
             if let message = recorder.message {
                 Text(message)
@@ -203,7 +217,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             rootView: ControlStrip(
                 recorder: recorder, toggle: { [weak self] in self?.toggle() },
                 library: { [weak self] in self?.showLibrary() },
-                close: { NSApp.terminate(nil) }))
+                close: { NSApp.terminate(nil) },
+                share: { [weak self] in self?.share() }))
         strip.contentView = host
         strip.setContentSize(host.fittingSize)
         if let frame = NSScreen.main?.visibleFrame {
@@ -212,9 +227,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         strip.orderFrontRegardless()
 
         // The strip grows when a message appears.
-        recorder.$message.receive(on: RunLoop.main).sink { [weak self] _ in
+        recorder.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
             guard let self else { return }
-            DispatchQueue.main.async { self.strip.setContentSize(host.fittingSize) }
+            DispatchQueue.main.async {
+                // Keep the strip centred where it is as its width changes.
+                let middle = self.strip.frame.midX
+                self.strip.setContentSize(host.fittingSize)
+                self.strip.setFrameOrigin(
+                    NSPoint(x: middle - self.strip.frame.width / 2, y: self.strip.frame.minY))
+            }
         }.store(in: &subscriptions)
         recorder.$camera.sink { [weak self] on in self?.bubble.setVisible(on) }.store(in: &subscriptions)
 
@@ -226,15 +247,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registerHotKey()
     }
 
-    /// Record, or stop. Stopping saves the file and quits.
+    /// Record, or stop. Stopping saves the file; the strip then asks whether
+    /// to keep it local or share it.
     private func toggle() {
-        guard !recorder.isBusy else { return }
+        guard !recorder.isBusy, recorder.saved == nil else { return }
         if recorder.isRecording {
-            NSApp.terminate(nil)
+            Task {
+                _ = await recorder.stop()
+                bubble.setVisible(false)
+            }
         } else {
             // The library must not appear in the recording.
             libraryWindow?.close()
             Task { await recorder.start(on: strip.screen, excluding: [strip]) }
+        }
+    }
+
+    /// Uploads the finished recording, copies its link and quits.
+    private func share() {
+        guard let file = recorder.saved, recorder.status == nil else { return }
+        recorder.status = "Uploading"
+        recorder.message = nil
+        Task {
+            do {
+                _ = try await library.share(file)
+                recorder.status = "Link copied"
+                try? await Task.sleep(for: .seconds(1.5))
+                NSApp.terminate(nil)
+            } catch {
+                // The file is still in Downloads; both choices stay on offer.
+                recorder.status = nil
+                recorder.message = "Upload failed: \(error.localizedDescription)"
+            }
         }
     }
 
