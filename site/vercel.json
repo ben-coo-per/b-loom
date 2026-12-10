@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/:id", "destination": "/api/clip?id=:id" },
+    { "source": "/(.*)", "destination": "/api/clip" }
+  ]
+}

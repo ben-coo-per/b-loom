@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+.vercel
+node_modules
+.build
+/uploader/b-loom
+*.app
+.DS_Store
